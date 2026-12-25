@@ -42,6 +42,7 @@ import { CipherFormModule } from "./cipher-form.module";
 import { CipherFormComponent } from "./components/cipher-form.component";
 import { NewItemNudgeComponent } from "./components/new-item-nudge/new-item-nudge.component";
 import { CipherFormCacheService } from "./services/default-cipher-form-cache.service";
+import { IdentityEmailPrefillService } from "./services/identity-email-prefill.service";
 
 const defaultConfig: CipherFormConfig = {
   mode: "add",
@@ -220,6 +221,10 @@ export default {
             defaultUriMatchStrategy$: new BehaviorSubject(UriMatchStrategy.Domain),
             defaultUriMatchStrategyPolicy$: new BehaviorSubject(null),
           },
+        },
+        {
+          provide: IdentityEmailPrefillService,
+          useValue: { getEmail: () => Promise.resolve(undefined) },
         },
         {
           provide: AutofillSettingsServiceAbstraction,

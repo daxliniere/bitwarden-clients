@@ -46,6 +46,7 @@ import { TotpUpgradeCalloutComponent } from "../../../components/totp-upgrade-ca
 import { CipherFormGenerationService } from "../../abstractions/cipher-form-generation.service";
 import { TotpCaptureService } from "../../abstractions/totp-capture.service";
 import { CipherFormContainer } from "../../cipher-form-container";
+import { IdentityEmailPrefillService } from "../../services/identity-email-prefill.service";
 import { AutofillOptionsComponent } from "../autofill-options/autofill-options.component";
 
 import {
@@ -113,6 +114,7 @@ export class LoginDetailsSectionComponent implements OnInit {
   private readonly accountService = inject(AccountService);
   private readonly billingAccountProfileStateService = inject(BillingAccountProfileStateService);
   private readonly configService = inject(ConfigService);
+  private readonly identityEmailPrefillService = inject(IdentityEmailPrefillService);
 
   private readonly upgradePathsFlag$ = this.configService.getFeatureFlag$(
     FeatureFlag.PM42214_FeatureBasedUpgradePaths,
@@ -289,6 +291,20 @@ export class LoginDetailsSectionComponent implements OnInit {
       username: this.initialValues?.username || "",
       password: this.initialValues?.password || "",
     });
+
+    if (this.cipherFormContainer.config.mode === "add" && !this.initialValues?.username) {
+      void this.prefillIdentityEmail();
+    }
+  }
+
+  private async prefillIdentityEmail() {
+    const email = await this.identityEmailPrefillService.getEmail();
+    const { username } = this.loginDetailsForm.controls;
+
+    // Never overwrite anything typed or generated while the email was being looked up
+    if (email && !username.value && username.pristine) {
+      username.patchValue(email);
+    }
   }
 
   /** Logs the giving event when in edit mode */

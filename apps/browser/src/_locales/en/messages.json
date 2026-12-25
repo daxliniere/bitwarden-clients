@@ -9679,5 +9679,20 @@
   "archiveFeatureName": {
     "message": "archive",
     "description": "Feature name inserted mid-sentence after 'Premium features like'"
+  },
+  "prefillIdentityEmail": {
+    "message": "Pre-fill Identity email address for new items"
+  },
+  "prefillIdentityEmailRisk": {
+    "message": "I understand the risks of reusing a username for multiple accounts."
+  },
+  "identityHasNoEmail": {
+    "message": "This identity has no email address."
+  },
+  "accept": {
+    "message": "Accept"
+  },
+  "decline": {
+    "message": "Decline"
   }
 }

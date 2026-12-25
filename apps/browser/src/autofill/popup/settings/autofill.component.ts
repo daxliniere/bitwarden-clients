@@ -1,5 +1,5 @@
 import { CommonModule } from "@angular/common";
-import { Component, DestroyRef, NgZone, OnInit } from "@angular/core";
+import { Component, DestroyRef, inject, NgZone, OnInit, signal } from "@angular/core";
 import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule } from "@angular/forms";
 import { ActivatedRoute, RouterModule } from "@angular/router";
@@ -61,7 +61,11 @@ import {
   SelectModule,
   TypographyModule,
 } from "@bitwarden/components";
-import { AdvancedUriOptionDialogComponent } from "@bitwarden/vault";
+import {
+  AdvancedUriOptionDialogComponent,
+  IdentityEmailPrefillService,
+  IdentityOption,
+} from "@bitwarden/vault";
 
 import { AutofillBrowserSettingsService } from "../../../autofill/services/autofill-browser-settings.service";
 import { BrowserApi } from "../../../platform/browser/browser-api";
@@ -150,9 +154,16 @@ export class AutofillComponent implements OnInit {
     honorBitwardenAutofillAttribute: new FormControl(),
     enableContextMenuItem: new FormControl(),
     enableAutoTotpCopy: new FormControl(),
+    prefillIdentityEmail: new FormControl(false),
+    prefillIdentityId: new FormControl<string | null>({ value: null, disabled: true }),
     clearClipboard: new FormControl(),
     defaultUriMatch: new FormControl(),
   });
+
+  private readonly identityEmailPrefillService = inject(IdentityEmailPrefillService);
+  protected readonly identities = signal<IdentityOption[]>([]);
+  protected readonly selectedIdentity = signal<IdentityOption | undefined>(undefined);
+  protected readonly trackIdentity = (_: number, identity: IdentityOption) => identity.id;
 
   protected isDefaultUriMatchDisabledByPolicy = false;
 
@@ -412,6 +423,8 @@ export class AutofillComponent implements OnInit {
       emitEvent: false,
     });
 
+    await this.initIdentityEmailPrefill();
+
     this.clearClipboard = await firstValueFrom(this.autofillSettingsService.clearClipboardDelay$);
 
     this.additionalOptionsForm.controls.clearClipboard.patchValue(this.clearClipboard, {
@@ -476,6 +489,72 @@ export class AutofillComponent implements OnInit {
       // Mark as dismissed in storage (so it won't show on future visits)
       await this.autofillSettingsService.setClipboardSettingUpdatedNotificationDismissed(true);
     }
+  }
+
+  private async initIdentityEmailPrefill() {
+    const { prefillIdentityEmail, prefillIdentityId } = this.additionalOptionsForm.controls;
+
+    const enabled = await firstValueFrom(this.autofillSettingsService.prefillIdentityEmail$);
+    const identityId = await firstValueFrom(this.autofillSettingsService.prefillIdentityId$);
+
+    prefillIdentityEmail.patchValue(enabled, { emitEvent: false });
+    prefillIdentityId.patchValue(identityId, { emitEvent: false });
+    this.enableIdentityControl(enabled);
+
+    // Not awaited, so that a slow vault decryption does not hold up the rest of the settings
+    this.identityEmailPrefillService.identities$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((identities) => {
+        this.identities.set(identities);
+        this.updateSelectedIdentity(prefillIdentityId.value);
+      });
+
+    prefillIdentityId.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((value) => {
+      this.updateSelectedIdentity(value);
+      void this.autofillSettingsService.setPrefillIdentityId(value);
+    });
+
+    prefillIdentityEmail.valueChanges
+      .pipe(
+        concatMap((value) => this.handlePrefillIdentityEmailChange(value === true)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe();
+  }
+
+  private async handlePrefillIdentityEmailChange(enabled: boolean) {
+    if (enabled) {
+      const accepted = await this.dialogService.openSimpleDialog({
+        title: { key: "prefillIdentityEmail" },
+        content: { key: "prefillIdentityEmailRisk" },
+        acceptButtonText: { key: "accept" },
+        cancelButtonText: { key: "decline" },
+        type: "warning",
+      });
+
+      if (!accepted) {
+        this.additionalOptionsForm.controls.prefillIdentityEmail.setValue(false, {
+          emitEvent: false,
+        });
+        return;
+      }
+    }
+
+    this.enableIdentityControl(enabled);
+    await this.autofillSettingsService.setPrefillIdentityEmail(enabled);
+  }
+
+  private enableIdentityControl(enable: boolean) {
+    const control = this.additionalOptionsForm.controls.prefillIdentityId;
+    if (enable) {
+      control.enable({ emitEvent: false });
+    } else {
+      control.disable({ emitEvent: false });
+    }
+  }
+
+  private updateSelectedIdentity(identityId: string | null) {
+    this.selectedIdentity.set(this.identities().find((identity) => identity.id === identityId));
   }
 
   get browserClientVendorExtended() {

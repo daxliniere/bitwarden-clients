@@ -349,6 +349,34 @@
             <input formControlName="enableAutoTotpCopy" bitCheckbox id="totp" type="checkbox" />
             <bit-label for="totp">{{ "enableAutoTotpCopy" | i18n }}</bit-label>
           </bit-form-control>
+          <div class="tw-flex tw-items-start tw-gap-3">
+            <bit-form-field class="tw-w-2/5 tw-shrink-0">
+              <bit-label for="prefillIdentityId">{{ "typeIdentity" | i18n }}</bit-label>
+              <bit-select formControlName="prefillIdentityId" bitInput id="prefillIdentityId">
+                <bit-option
+                  *ngFor="let identity of identities(); trackBy: trackIdentity"
+                  [label]="identity.name"
+                  [value]="identity.id"
+                ></bit-option>
+              </bit-select>
+              @if (selectedIdentity(); as identity) {
+                <bit-hint class="tw-text-sm tw-break-all">
+                  {{ identity.email || ("identityHasNoEmail" | i18n) }}
+                </bit-hint>
+              }
+            </bit-form-field>
+            <bit-form-control class="tw-flex-1">
+              <input
+                formControlName="prefillIdentityEmail"
+                bitCheckbox
+                id="prefill-identity-email"
+                type="checkbox"
+              />
+              <bit-label for="prefill-identity-email">
+                {{ "prefillIdentityEmail" | i18n }}
+              </bit-label>
+            </bit-form-control>
+          </div>
           <bit-form-field
             id="clearClipboardField"
             [disableMargin]="isDefaultUriMatchDisabledByPolicy"

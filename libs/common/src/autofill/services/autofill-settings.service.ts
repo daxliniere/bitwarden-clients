@@ -76,6 +76,21 @@ const SHOW_INLINE_MENU_IDENTITIES = new UserKeyDefinition(
   },
 );
 
+const PREFILL_IDENTITY_EMAIL = new UserKeyDefinition(
+  AUTOFILL_SETTINGS_DISK,
+  "prefillIdentityEmail",
+  {
+    deserializer: (value: boolean) => value ?? false,
+    clearOn: [],
+  },
+);
+
+/** ID of the Identity whose email address pre-fills the username of new logins. */
+const PREFILL_IDENTITY_ID = new UserKeyDefinition(AUTOFILL_SETTINGS_DISK, "prefillIdentityId", {
+  deserializer: (value: string) => value ?? null,
+  clearOn: [],
+});
+
 const SHOW_INLINE_MENU_CARDS = new UserKeyDefinition(
   AUTOFILL_SETTINGS_DISK,
   "showInlineMenuCards",
@@ -168,6 +183,11 @@ export abstract class AutofillSettingsServiceAbstraction {
   setShowInlineMenuIdentities: (newValue: boolean) => Promise<void>;
   showInlineMenuCards$: Observable<boolean>;
   setShowInlineMenuCards: (newValue: boolean) => Promise<void>;
+  /** Whether the username of new logins is pre-filled with the email of the chosen Identity. */
+  prefillIdentityEmail$: Observable<boolean>;
+  setPrefillIdentityEmail: (newValue: boolean) => Promise<void>;
+  prefillIdentityId$: Observable<string | null>;
+  setPrefillIdentityId: (newValue: string | null) => Promise<void>;
   showInlineMenuSshKeys$: Observable<boolean>;
   setShowInlineMenuSshKeys: (newValue: boolean) => Promise<void>;
   /**
@@ -225,6 +245,12 @@ export class AutofillSettingsService implements AutofillSettingsServiceAbstracti
 
   private showInlineMenuCardsState: ActiveUserState<boolean>;
   readonly showInlineMenuCards$: Observable<boolean>;
+
+  private prefillIdentityEmailState: ActiveUserState<boolean>;
+  readonly prefillIdentityEmail$: Observable<boolean>;
+
+  private prefillIdentityIdState: ActiveUserState<string>;
+  readonly prefillIdentityId$: Observable<string | null>;
 
   private showInlineMenuSshKeysState: ActiveUserState<boolean>;
   readonly showInlineMenuSshKeys$: Observable<boolean>;
@@ -314,6 +340,12 @@ export class AutofillSettingsService implements AutofillSettingsServiceAbstracti
           enabled && !restrictions.some((r) => r.cipherType === CipherType.Card),
       ),
     );
+
+    this.prefillIdentityEmailState = this.stateProvider.getActive(PREFILL_IDENTITY_EMAIL);
+    this.prefillIdentityEmail$ = this.prefillIdentityEmailState.state$.pipe(map((x) => x ?? false));
+
+    this.prefillIdentityIdState = this.stateProvider.getActive(PREFILL_IDENTITY_ID);
+    this.prefillIdentityId$ = this.prefillIdentityIdState.state$.pipe(map((x) => x ?? null));
 
     this.showInlineMenuSshKeysState = this.stateProvider.getActive(SHOW_INLINE_MENU_SSH_KEYS);
     this.showInlineMenuSshKeys$ = combineLatest([
@@ -433,6 +465,14 @@ export class AutofillSettingsService implements AutofillSettingsServiceAbstracti
 
   async setShowInlineMenuCards(newValue: boolean): Promise<void> {
     await this.showInlineMenuCardsState.update(() => newValue);
+  }
+
+  async setPrefillIdentityEmail(newValue: boolean): Promise<void> {
+    await this.prefillIdentityEmailState.update(() => newValue);
+  }
+
+  async setPrefillIdentityId(newValue: string | null): Promise<void> {
+    await this.prefillIdentityIdState.update(() => newValue);
   }
 
   async setShowInlineMenuSshKeys(newValue: boolean): Promise<void> {

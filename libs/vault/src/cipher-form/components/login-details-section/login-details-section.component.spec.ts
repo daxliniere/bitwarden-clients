@@ -33,6 +33,7 @@ import {
 import { CipherFormGenerationService } from "../../abstractions/cipher-form-generation.service";
 import { TotpCaptureService } from "../../abstractions/totp-capture.service";
 import { CipherFormContainer } from "../../cipher-form-container";
+import { IdentityEmailPrefillService } from "../../services/identity-email-prefill.service";
 import { AutofillOptionsComponent } from "../autofill-options/autofill-options.component";
 
 import {
@@ -55,6 +56,7 @@ describe("LoginDetailsSectionComponent", () => {
 
   let cipherFormContainer: MockProxy<CipherFormContainer>;
   let generationService: MockProxy<CipherFormGenerationService>;
+  let identityEmailPrefillService: MockProxy<IdentityEmailPrefillService>;
   let auditService: MockProxy<AuditService>;
   let toastService: MockProxy<ToastService>;
   let totpCaptureService: MockProxy<TotpCaptureService>;
@@ -85,6 +87,7 @@ describe("LoginDetailsSectionComponent", () => {
     cipherFormContainer.organizationId$ = organizationId$;
 
     generationService = mock<CipherFormGenerationService>();
+    identityEmailPrefillService = mock<IdentityEmailPrefillService>();
     auditService = mock<AuditService>();
     toastService = mock<ToastService>();
     totpCaptureService = mock<TotpCaptureService>();
@@ -111,6 +114,7 @@ describe("LoginDetailsSectionComponent", () => {
       providers: [
         { provide: CipherFormContainer, useValue: cipherFormContainer },
         { provide: CipherFormGenerationService, useValue: generationService },
+        { provide: IdentityEmailPrefillService, useValue: identityEmailPrefillService },
         { provide: AuditService, useValue: auditService },
         { provide: ToastService, useValue: toastService },
         { provide: TotpCaptureService, useValue: totpCaptureService },
@@ -938,6 +942,50 @@ describe("LoginDetailsSectionComponent", () => {
         expect(query("capture-totp-button")).not.toBeNull();
         expect(query("delete-totp-button")).toBeNull();
       }));
+    });
+  });
+
+  describe("identity email pre-fill", () => {
+    const initNewLogin = async (mode: string, initialValues?: { username: string }) => {
+      Object.assign(cipherFormContainer, { config: { mode, initialValues } });
+      component.ngOnInit();
+      await fixture.whenStable();
+    };
+
+    beforeEach(() => {
+      getInitialCipherView.mockReturnValue(null);
+      identityEmailPrefillService.getEmail.mockResolvedValue("me@example.com");
+    });
+
+    it("pre-fills the username of a new login", async () => {
+      await initNewLogin("add");
+
+      expect(component.loginDetailsForm.controls.username.value).toBe("me@example.com");
+    });
+
+    it("keeps a username supplied by the page", async () => {
+      await initNewLogin("add", { username: "page-user" });
+
+      expect(component.loginDetailsForm.controls.username.value).toBe("page-user");
+    });
+
+    it("does not pre-fill outside of add mode", async () => {
+      await initNewLogin("edit");
+
+      expect(identityEmailPrefillService.getEmail).not.toHaveBeenCalled();
+    });
+
+    it("does not overwrite a username typed during the lookup", async () => {
+      let resolve: (email: string) => void;
+      identityEmailPrefillService.getEmail.mockReturnValue(new Promise((r) => (resolve = r)));
+      Object.assign(cipherFormContainer, { config: { mode: "add" } });
+      component.ngOnInit();
+
+      component.loginDetailsForm.controls.username.setValue("typed");
+      resolve("me@example.com");
+      await fixture.whenStable();
+
+      expect(component.loginDetailsForm.controls.username.value).toBe("typed");
     });
   });
 });
